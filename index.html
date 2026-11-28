@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wittgenstein Survey</title>
+  <meta name="description" content="A survey of Wittgenstein's writings: search by passage, era or concept, see related remarks, and browse the Tractatus and the Nachlass as maps.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cline x1='4' y1='10' x2='28' y2='10' stroke='%239b1b30' stroke-width='3'/%3E%3Cline x1='12' y1='10' x2='12' y2='26' stroke='%23d9822b' stroke-width='3'/%3E%3Ccircle cx='12' cy='10' r='4' fill='white' stroke='%239b1b30' stroke-width='2'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="top">
+    <a class="mark" href="#/search" aria-label="Wittgenstein Survey home">
+      <span class="mark-name">Wittgenstein</span><span class="mark-sub">a survey of the writings</span>
+    </a>
+    <nav class="views" aria-label="Views">
+      <a href="#/search" data-view="search">Search</a>
+      <a href="#/map" data-view="map">Map</a>
+      <a href="#/timeline" data-view="timeline">Timeline</a>
+      <a href="#/about" data-view="about">About</a>
+    </nav>
+  </header>
+
+  <!-- Shared query bar: drives search results and the highlights on the map and timeline -->
+  <section class="querybar" id="querybar">
+    <div class="q-row">
+      <div class="modes" role="tablist" aria-label="Search by">
+        <button role="tab" data-mode="text" aria-selected="true">Words</button>
+        <button role="tab" data-mode="passage">Passage</button>
+        <button role="tab" data-mode="concept">Concept</button>
+      </div>
+      <label class="q-input">
+        <span class="sr">Search</span>
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search words, in German or English — fuzzy">
+        <kbd>/</kbd>
+      </label>
+    </div>
+    <div class="suggest" id="suggest" hidden></div>
+    <div class="filters">
+      <div class="chips" id="era-chips" aria-label="Eras"></div>
+      <div class="filter-right">
+        <label class="switch" title="Add passages similar to the top results">
+          <input type="checkbox" id="expand-similar"><span></span> more like these
+        </label>
+        <label class="switch" title="Also search the German translation of English words, and the other way round">
+          <input type="checkbox" id="cross-lang" checked><span></span> both languages
+        </label>
+      </div>
+    </div>
+    <div class="active" id="active-filters"></div>
+  </section>
+
+  <main>
+    <section class="view" id="view-search" hidden>
+      <div class="status" id="status"></div>
+      <ol class="results" id="results"></ol>
+      <div class="sentinel" id="sentinel"></div>
+    </section>
+
+    <section class="view" id="view-map" hidden>
+      <div class="map-tools">
+        <label class="select">
+          <span>Map of</span>
+          <select id="map-source"></select>
+        </label>
+        <div class="legend" id="map-legend"></div>
+        <div class="zoom">
+          <button data-zoom="in" aria-label="Zoom in">+</button>
+          <button data-zoom="out" aria-label="Zoom out">−</button>
+          <button data-zoom="fit">Fit</button>
+        </div>
+      </div>
+      <div class="canvas" id="map-canvas"></div>
+      <p class="hint" id="map-hint"></p>
+    </section>
+
+    <section class="view" id="view-timeline" hidden>
+      <div class="map-tools">
+        <div class="modes small" role="tablist" aria-label="Lines">
+          <span class="lbl">Lines</span>
+          <button role="tab" data-lines="sources" aria-selected="true">Sources</button>
+          <button role="tab" data-lines="concepts">Concepts</button>
+        </div>
+        <p class="hint inline" id="tl-hint"></p>
+      </div>
+      <div class="canvas tl" id="tl-canvas"></div>
+    </section>
+
+    <section class="view prose" id="view-about" hidden></section>
+  </main>
+
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <button class="close" id="drawer-close" aria-label="Close">×</button>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+  <div class="tooltip" id="tooltip" hidden></div>
+  <div class="loading" id="loading"><span>Loading the archive…</span></div>
+
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>
