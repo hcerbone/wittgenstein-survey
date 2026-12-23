@@ -12,12 +12,20 @@ function svg(tag, attrs = {}) {
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Piecewise time axis: compress the years Wittgenstein spent away from philosophy.
-const SEGMENTS = [
+const SEGMENTS_EARLY_ONLY = [
   { from: 1913.5, to: 1922.0, w: 0.2 },
   { from: 1922.0, to: 1929.6, w: 0.05, gap: "1922–29 · teaching, architecture" },
   { from: 1929.6, to: 1937.5, w: 0.63 },
   { from: 1937.5, to: 1951.5, w: 0.12 },
 ];
+// with the late writings present, give 1937–51 room of its own
+const SEGMENTS_ALL = [
+  { from: 1913.5, to: 1922.0, w: 0.14 },
+  { from: 1922.0, to: 1929.6, w: 0.04, gap: "1922–29 · teaching, architecture" },
+  { from: 1929.6, to: 1937.5, w: 0.44 },
+  { from: 1937.5, to: 1951.5, w: 0.38 },
+];
+let SEGMENTS = SEGMENTS_EARLY_ONLY;
 
 export class Timeline {
   constructor(host, ctx) {
@@ -25,6 +33,7 @@ export class Timeline {
     this.ctx = ctx;
     this.A = ctx.archive;
     this.mode = "sources";
+    SEGMENTS = this.A.E[4] && !this.A.E[4].empty ? SEGMENTS_ALL : SEGMENTS_EARLY_ONLY;
     new ResizeObserver(() => this.svg && this.host.offsetParent && this.render()).observe(host);
   }
 
@@ -76,7 +85,10 @@ export class Timeline {
     }
     // axis
     const ax = svg("g", { class: "axis" });
-    for (const y of [1914, 1916, 1918, 1920, 1930, 1931, 1932, 1933, 1934, 1935, 1936, 1937, 1940, 1945, 1950]) {
+    const years = SEGMENTS === SEGMENTS_ALL
+      ? [1914, 1918, 1930, 1932, 1934, 1936, 1938, 1940, 1942, 1944, 1946, 1948, 1950]
+      : [1914, 1916, 1918, 1920, 1930, 1931, 1932, 1933, 1934, 1935, 1936, 1937, 1940, 1945, 1950];
+    for (const y of years) {
       const x = this.x(y);
       ax.append(svg("line", { x1: x, x2: x, y1: 30, y2: H - 18 }));
       const t = svg("text", { x: x + 3, y: 42 });
@@ -93,7 +105,7 @@ export class Timeline {
     const late = this.A.E[4];
     const lt = svg("text", { class: "era-label", x: (this.x(late.from) + this.x(late.to)) / 2, y: top + 20, "text-anchor": "middle", fill: "var(--muted)" });
     lt.textContent = "not yet included";
-    s.append(lt);
+    if (late.empty) s.append(lt);
 
     const hits = this.hits || new Set();
     const active = this.active;

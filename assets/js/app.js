@@ -25,7 +25,11 @@ let treemap, timeline, indexReady = false;
 /* ------------------------------------------------------------------ boot */
 
 async function boot() {
-  const res = await fetch("data/archive.json");
+  // A local build with the late writings (git-ignored) takes precedence when present.
+  // Only probed when served from this machine, so a published copy never looks for it.
+  const isLocal = ["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname);
+  let res = isLocal ? await fetch("data/archive.local.json").catch(() => null) : null;
+  if (!res || !res.ok) res = await fetch("data/archive.json");
   A = new Archive(await res.json());
   readHash();
   buildChrome();
@@ -72,7 +76,7 @@ function buildChrome() {
   // era chips
   const ec = $("#era-chips");
   A.E.forEach((e, ei) => {
-    const b = el("button", { class: "chip", "aria-pressed": state.eras.has(ei) ? "true" : "false", disabled: e.empty || null, title: `${e.span} — ${e.blurb}`, style: `--c: var(${ERA_VARS[ei]})` },
+    const b = el("button", { class: "chip", "aria-pressed": state.eras.has(ei) ? "true" : "false", disabled: e.empty || null, title: `${e.span} — ${e.blurb}${e.empty ? " Not included: these transcriptions are not openly licensed." : ""}`, style: `--c: var(${ERA_VARS[ei]})` },
       el("i"), e.name, el("span", { class: "ct" }, e.empty ? "—" : e.count.toLocaleString()));
     b.addEventListener("click", () => {
       state.eras.has(ei) ? state.eras.delete(ei) : state.eras.add(ei);
@@ -113,7 +117,8 @@ function buildChrome() {
 
   // map
   const sel = $("#map-source");
-  const order = ["TLP", "Ts-213", "Ts-212", "Ts-310", ...A.S.map((s) => s.key).filter((k) => !["TLP", "Ts-213", "Ts-212", "Ts-310"].includes(k))];
+  const first = ["TLP", "Ts-227a", "Ts-213", "Ts-212", "Ts-310", "Ms-175"].filter((k) => A.bySource.has(k));
+  const order = [...first, ...A.S.map((s) => s.key).filter((k) => !first.includes(k))];
   for (const k of order) {
     const s = A.S.find((x) => x.key === k);
     sel.append(el("option", { value: k }, `${s.title}${k !== "TLP" ? ` (${k})` : ""} · ${s.count}`));
@@ -327,10 +332,10 @@ function renderMore() {
 function intro() {
   const tries = [
     ["words", "Bedeutung Gebrauch"], ["words", "language-game"], ["words", "\"die Welt ist\""],
-    ["passage", "4.0312"], ["passage", "Brown Book"], ["concept", "rules"],
+    ["passage", "4.0312"], A.data.meta.local ? ["passage", "PI 43"] : ["passage", "Brown Book"], ["concept", "rules"],
   ];
   return el("li", { class: "intro" },
-    el("p", {}, `${A.P.length.toLocaleString()} remarks, from the Notes on Logic (1913) through the Tractatus and the Big Typescript to the Brown Book (1936). Search in either language; misspellings are forgiven. Every passage can open onto the passages most like it.`),
+    el("p", {}, `${A.P.length.toLocaleString()} remarks, from the Notes on Logic (1913) through the Tractatus and the Big Typescript to ${A.data.meta.local ? "the Investigations and On Certainty (1951)" : "the Brown Book (1936)"}. Search in either language; misspellings are forgiven. Every passage can open onto the passages most like it.`),
     el("div", { class: "try" }, "Try", tries.map(([m, q]) => el("button", {
       onclick: () => {
         if (m === "concept") { setMode("concept", true); const ci = A.C.findIndex((c) => c.id === q); state.concepts.add(ci); state.q = ""; }
@@ -431,7 +436,10 @@ function buildAbout() {
     <h3>Texts and licences</h3>
     <p>Nachlass transcriptions: <a href="http://hdl.handle.net/11509/153" target="_blank" rel="noopener">WAB XML transcriptions of Wittgenstein's Nachlass, open subset</a>, by the Wittgenstein Archives at the University of Bergen, licensed <a href="https://creativecommons.org/licenses/by-nc/3.0/" target="_blank" rel="noopener">CC BY-NC 3.0</a>. © The Master and Fellows of Trinity College, Cambridge; University of Bergen, Bergen. Shown here in a normalised linear reading (deletions dropped, the later of alternative readings kept); consult the facsimiles for anything that matters.</p>
     <p>Tractatus: the German text of 1921 and the Ogden–Ramsey translation of 1922, both in the public domain, taken from Kevin C. Klement's <a href="https://people.umass.edu/klement/tlp/" target="_blank" rel="noopener">side-by-side-by-side edition</a>.</p>
-    <p>The late writings (the Investigations, On Certainty, and the rest) are not openly licensed and so are not included. The site is non-commercial, as the Nachlass licence requires. Data built ${A.data.meta.built}.</p>
+    ${A.data.meta.local
+      ? `<p><b>This is a local build.</b> The late writings (1936–51) come from WAB's <a href="https://wab.uib.no/transform/wab.php?modus=opsjoner" target="_blank" rel="noopener">Interactive Dynamic Presentation</a> of the Bergen Nachlass Edition. WAB licenses these transcriptions for academic, non-commercial use only, without redistribution, so this copy is for personal use and must not be published. Section numbers in the published editions (PI, OC, RPP…) are WAB's.</p>`
+      : `<p>The late writings (the Investigations, On Certainty, and the rest) are not openly licensed and so are not included in the public build; <code>python3 scripts/build_data.py --late</code> makes a local copy that includes them.</p>`}
+    <p>The site is non-commercial, as the Nachlass licence requires. Data built ${A.data.meta.built}.</p>
   `;
 }
 

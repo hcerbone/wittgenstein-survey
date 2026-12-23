@@ -80,6 +80,16 @@ export class Archive {
       if (!this.bySource.has(p.src.key)) this.bySource.set(p.src.key, []);
       this.bySource.get(p.src.key).push(p.i);
     });
+    // published-edition labels: "PI 43", "OC 105", "RPP 1"
+    this.pubIndex = new Map();
+    this.P.forEach((p) => {
+      if (!p.u) return;
+      for (const lab of p.u.split(/;\s*/)) {
+        const k = fold(lab).replace(/[^a-z0-9]/g, "");
+        if (!this.pubIndex.has(k)) this.pubIndex.set(k, []);
+        this.pubIndex.get(k).push(p.i);
+      }
+    });
     this.tlpIndex = new Map(this.P.filter((p) => p.src.key === "TLP").map((p) => [p.r, p.i]));
   }
 
@@ -143,6 +153,25 @@ export class Archive {
     const seen = new Set();
     const push = (i, score) => { if (!seen.has(i)) { seen.add(i); out.push({ i, score }); } };
 
+    // Published editions: "PI 43", "OC §105", "pi43"
+    const pk = raw.replace(/§/g, "").replace(/[^a-z0-9]/g, "");
+    // exact label, including roman sections such as "PI II xi"
+    if (this.pubIndex.has(pk)) this.pubIndex.get(pk).forEach((i) => push(i, 100));
+    const pm = pk.match(/^([a-z]+?)(\d+)$/);
+    const alias = (w) => w.replace(/^pu(?=i*$|$)/, "pi").replace(/^ug/, "oc").replace(/^bgm/, "rfm");
+    if (pm && [...this.pubIndex.keys()].some((k) => k.startsWith(alias(pm[1])))) {
+      const name = alias(pm[1]);
+      const n = +pm[2];
+      for (const [k, ids] of this.pubIndex) {
+        const m2 = k.match(/^([a-z]+)(\d+)/);
+        if (m2 && m2[1] === name && +m2[2] === n) ids.forEach((i) => push(i, 100));
+      }
+      for (const [k, ids] of this.pubIndex) {
+        const m2 = k.match(/^([a-z]+)(\d+)/);
+        if (m2 && m2[1] === name && Math.abs(+m2[2] - n) <= 3 && +m2[2] !== n) ids.forEach((i) => push(i, 50 - Math.abs(+m2[2] - n)));
+      }
+      if (out.length) return out;
+    }
     // Tractatus numbers
     const m = raw.match(/^(?:tlp|tractatus)?\s*(\d(?:\.\d*)?)$/);
     if (m) {

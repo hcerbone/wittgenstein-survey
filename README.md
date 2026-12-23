@@ -1,5 +1,7 @@
 # Wittgenstein Survey
 
+**Live site: https://hcerbone.github.io/wittgenstein-survey/**
+
 A minimal static site for surveying Wittgenstein's writings: search by **words** (fuzzy, German or English), by **passage** (Tractatus numbers, Nachlass sigla, titles) or by **concept**; filter by **era**; open any remark onto the ones **most like it**; and see texts drawn as **subway maps** in the manner of David Stern's [University of Iowa Tractatus Map](https://tractatus.lib.uiowa.edu).
 
 ## Run it
@@ -43,4 +45,14 @@ scripts/serve.py         local server (no caching)
 
 - Nachlass: [WAB XML transcriptions, open subset](http://hdl.handle.net/11509/153), Wittgenstein Archives at the University of Bergen, **CC BY-NC 3.0**. © The Master and Fellows of Trinity College, Cambridge; University of Bergen. This subset covers 19 items from 1913 to 1937, including the Big Typescript, the Brown Book, Notes on Logic and the Lecture on Ethics. **The site must stay non-commercial and keep this attribution.**
 - Tractatus: German text (1921) and Ogden/Ramsey translation (1922), public domain, from Kevin C. Klement's [side-by-side edition](https://people.umass.edu/klement/tlp/).
-- The late writings (*Philosophical Investigations*, *On Certainty*, …) are not openly licensed, so they're not included. The "Late" era is a placeholder. If you get permission to use more of the Nachlass, add the XML to the pipeline and it will flow through everything.
+- The late writings (*Philosophical Investigations*, *On Certainty*, …) are not openly licensed, so the public build leaves them out.
+
+## Local build with the late writings
+
+```bash
+python3 scripts/build_data.py --late
+```
+
+This also fetches 21 late items (1936–51), including the *Investigations* typescript (Ts-227a), the remarks on the philosophy of psychology, the *Last Writings* notebooks and the *On Certainty* notebooks. It gets them from WAB's public [Interactive Dynamic Presentation](https://wab.uib.no/transform/wab.php?modus=opsjoner) and writes `data/archive.local.json`. When the site is served from `localhost`/`127.0.0.1` it loads that file instead of `archive.json`. Each remark carries its section number in the published edition, so passage search accepts `PI 43`, `OC 105`, `RPP 1`.
+
+WAB licenses these transcriptions for **academic, non-commercial use only, with no redistribution** (CLARIN ACA-NC-NORED). `archive.local.json` is git-ignored. **Don't publish it**, and don't deploy the folder by uploading it wholesale while that file is in it. Deploying from git is safe.

@@ -101,8 +101,32 @@ function dateTree(A, key) {
 
 function trunc(s, n) { return s.length > n ? s.slice(0, n - 1) + "…" : s; }
 
+// Long undated or single-range texts (e.g. the Investigations typescript): trunk stations every
+// CHUNK remarks, labelled by the published section number when there is one.
+const CHUNK = 25;
+function chunkTree(A, key) {
+  const root = node("");
+  const ids = A.bySource.get(key);
+  for (let a = 0; a < ids.length; a += CHUNK) {
+    const slice = ids.slice(a, a + CHUNK);
+    const p0 = A.P[slice[0]], p1 = A.P[slice[slice.length - 1]];
+    const lab = (p) => (p.u ? p.u.split(";")[0].replace(/ (\w+)$/, " §$1") : shortRef(p));
+    const g = node(lab(p0), null, `${lab(p0)} – ${lab(p1)}`);
+    for (const i of slice) {
+      const p = A.P[i];
+      g.kids.push(node(p.u ? "§" + p.u.split(";")[0].split(" ").pop() : shortRef(p), i));
+    }
+    root.kids.push(g);
+  }
+  return root;
+}
+
 export function treeFor(A, key) {
   if (key === "TLP") return tlpTree(A);
+  const ids = A.bySource.get(key);
+  const months = new Set(ids.map((i) => Math.floor(A.P[i].t * 12)));
+  const withPub = ids.filter((i) => A.P[i].u).length;
+  if (ids.length > 60 && (withPub > ids.length * 0.6 || months.size <= 2) && !ids.some((i) => A.P[i].h)) return chunkTree(A, key);
   const hasSections = A.bySource.get(key).filter((i) => A.P[i].h).length > A.bySource.get(key).length * 0.5;
   return hasSections ? sectionTree(A, key) : dateTree(A, key);
 }
@@ -133,6 +157,7 @@ function measure(n, depth) {
 
 function place(n, x, y) {
   n.x = x; n.y = y;
+  if (!n.kids.length) return;
   if (n.depth === 0) {
     let cx = x;
     for (const k of n.kids) { place(k, cx, y); cx += Math.max(k.w, SX * 1.2); }
@@ -316,7 +341,7 @@ export class TreeMap {
     this.k = Math.min(W / w, H / h, 1.6);
     if (this.k < 0.3) {
       // too big to see whole: fit the width (or a readable minimum) and start at the top
-      this.k = Math.min(1, Math.max(W / w, 0.3));
+      this.k = Math.min(1, Math.max(W / w, 0.15));
       this.tx = w * this.k < W ? (W - w * this.k) / 2 : 0;
       this.ty = 10;
     } else {

@@ -49,6 +49,7 @@ export function card(p, ctx) {
     el("a", { class: "ref", href: `#/search?m=passage&q=${encodeURIComponent(refLabel(p))}`, title: "Go to this passage",
       onclick: (e) => { e.preventDefault(); ctx.onOpen(p.i); } }, refLabel(p)),
     el("button", { class: "src", title: "Filter by this source", onclick: () => ctx.onSource(p.src.key) }, p.src.short),
+    p.u ? el("span", { class: "pub", title: "Section in the published edition" }, p.u) : null,
     p.d ? el("span", {}, p.d) : null,
     el("span", { class: "era", style: `--c: var(${ERA_VARS[p.e]})` }, el("i"), era.name),
     p.l !== "de" && p.src.key !== "TLP" ? el("span", {}, p.l.toUpperCase()) : null,

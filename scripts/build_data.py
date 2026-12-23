@@ -11,7 +11,13 @@ Sources (downloaded into .cache/ on first run):
 Outputs (into data/):
   * archive.json — sources, eras, concepts and every passage with tags + precomputed neighbours
 
-Run:  python3 scripts/build_data.py
+Run:  python3 scripts/build_data.py            → data/archive.json (public build)
+      python3 scripts/build_data.py --late     → data/archive.local.json (adds the late writings)
+
+The --late build fetches transcriptions of the late writings (1936–51) from WAB's public reading
+interface, the Interactive Dynamic Presentation (https://wab.uib.no/transform/wab.php). WAB licenses
+those transcriptions only for academic, non-commercial use with no redistribution (CLARIN
+ACA-NC-NORED), so the local file is git-ignored and must not be published.
 """
 from __future__ import annotations
 
@@ -59,8 +65,8 @@ ERAS = [
      "blurb": "Language-games, family resemblance, and the first drafts of the Investigations.",
      "from": 1934.0, "to": 1937.5},
     {"id": "late", "name": "Late", "span": "1937–1951",
-     "blurb": "Investigations, On Certainty, Remarks on Colour. Not yet in this survey: these transcriptions are not openly licensed.",
-     "from": 1937.5, "to": 1951.5, "empty": True},
+     "blurb": "The Investigations, the remarks on the philosophy of psychology and on mathematics, On Certainty and Remarks on Colour.",
+     "from": 1937.5, "to": 1951.5},
 ]
 
 SOURCES = {
@@ -285,7 +291,7 @@ def tidy_html(s: str) -> str:
 
 def parse_date(ana: str):
     """'field:X_date:19320527' or 'date:19330319?-19330415?' → (start_frac_year, end_frac_year, label)"""
-    m = re.search(r"date:([0-9?]{4,8})(?:-([0-9?]{4,8}))?", ana or "")
+    m = re.search(r"date:([0-9?]{4,9})(?:-([0-9?]{4,9}))?", ana or "")
     if not m:
         return None
 
@@ -433,10 +439,184 @@ def tlp_parent(n: str):
 # Build
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Late writings (local-only build): WAB Interactive Dynamic Presentation
+# ---------------------------------------------------------------------------
+
+IDP_URL = "https://wab.uib.no/transform/transformer.php"
+
+LATE_SOURCES = {
+    "Ms-142":  {"title": "Philosophische Untersuchungen (first version)", "short": "Early Investigations", "kind": "Manuscript", "years": [1936.83, 1937.4]},
+    "Ts-222":  {"title": "Cuttings on mathematics (RFM I)", "short": "RFM I cuttings", "kind": "Typescript", "years": [1938.0, 1938.9]},
+    "Ms-122":  {"title": "Philosophische Bemerkungen (Band XVIII)", "short": "Band XVIII", "kind": "Manuscript", "years": [1939.8, 1940.25]},
+    "Ms-125":  {"title": "Notebook on mathematics (RFM IV)", "short": "Ms-125 mathematics", "kind": "Manuscript", "years": [1941.95, 1942.5]},
+    "Ms-127":  {"title": "Mathematik und Logik", "short": "Mathematik und Logik", "kind": "Manuscript", "years": [1943.15, 1944.25]},
+    "Ms-129":  {"title": "Manuscript of 1944 (Investigations material)", "short": "Ms-129 (1944)", "kind": "Manuscript", "years": [1944.6, 1944.95]},
+    "Ts-227a": {"title": "Philosophische Untersuchungen", "short": "Investigations", "kind": "Typescript", "years": [1944.5, 1946.5]},
+    "Ts-229":  {"title": "Remarks on the Philosophy of Psychology I", "short": "RPP I", "kind": "Typescript", "years": [1947.0, 1947.9]},
+    "Ts-232":  {"title": "Remarks on the Philosophy of Psychology II", "short": "RPP II", "kind": "Typescript", "years": [1948.0, 1948.9]},
+    "Ms-137":  {"title": "Notebook R (Last Writings I)", "short": "Notebook R", "kind": "Manuscript", "years": [1948.3, 1949.3]},
+    "Ms-138":  {"title": "Notebook S (Last Writings I)", "short": "Notebook S", "kind": "Manuscript", "years": [1949.0, 1949.4]},
+    "Ms-144":  {"title": "Investigations, so-called Part II (manuscript)", "short": "Investigations Part II", "kind": "Manuscript", "years": [1949.3, 1949.6]},
+    "Ms-169":  {"title": "Notebook no. 2 (Last Writings II)", "short": "Notebook no. 2", "kind": "Notebook", "years": [1948.8, 1949.5]},
+    "Ms-170":  {"title": "Notebook no. 3 (Last Writings II)", "short": "Notebook no. 3", "kind": "Notebook", "years": [1949.4, 1949.8]},
+    "Ms-171":  {"title": "Notebook (Last Writings II)", "short": "Ms-171 notebook", "kind": "Notebook", "years": [1949.6, 1950.2]},
+    "Ms-172":  {"title": "Notebook (On Certainty, Remarks on Colour II)", "short": "Ms-172 notebook", "kind": "Notebook", "years": [1949.8, 1950.3]},
+    "Ms-173":  {"title": "Notebook no. 5 (Remarks on Colour III)", "short": "Notebook no. 5", "kind": "Notebook", "years": [1950.2, 1950.4]},
+    "Ms-174":  {"title": "Notebook no. 7 (On Certainty)", "short": "Notebook no. 7", "kind": "Notebook", "years": [1950.3, 1950.6]},
+    "Ms-175":  {"title": "Notebook no. 1 (On Certainty)", "short": "Notebook no. 1", "kind": "Notebook", "years": [1950.25, 1951.0]},
+    "Ms-176":  {"title": "Notebook no. 6.1 (On Certainty, Remarks on Colour I)", "short": "Notebook no. 6.1", "kind": "Notebook", "years": [1950.9, 1951.3]},
+    "Ms-177":  {"title": "Notebook no. 6.2 (On Certainty)", "short": "Notebook no. 6.2", "kind": "Notebook", "years": [1951.2, 1951.33]},
+}
+
+PUB_NAMES = {"PU": "PI", "ÜG": "OC", "BGM": "RFM", "RC": "ROC", "VB": "CV"}
+
+
+def pub_labels(raw: str) -> list[str]:
+    """WAB's 'published in work' text → short labels: 'PI 43', 'PI II xi', 'RPP I 1', 'ROC III 110', 'LW II'."""
+    out = []
+    for part in raw.rstrip(")").split(";"):
+        bits = [b.strip() for b in part.split(":") if b.strip()]
+        if not bits:
+            continue
+        work = PUB_NAMES.get(bits[0], bits[0])
+        if work in ("CV", "VBB"):
+            continue  # Culture and Value: no section numbers
+        vol, app, sec = None, None, None
+        for b in bits[1:]:
+            if m := re.fullmatch(r"(?:Part\s+)?([IVX]+)", b):
+                vol = m.group(1)
+            elif m := re.fullmatch(r"App\s+([IVX]+)", b):
+                app = m.group(1)
+            elif m := re.fullmatch(r"Section\s+([0-9]+|[ivx]+)(?:-\w+)?", b):
+                sec = m.group(1)
+        if sec is None and vol is None:
+            continue  # title pages, mottos, prefaces
+        lab = " ".join(x for x in (work, vol, f"App.{app}" if app else None, sec) if x)
+        if lab not in out:
+            out.append(lab)
+    return out
+
+
+def fetch_idp(key: str) -> Path:
+    import time
+    import urllib.parse
+    dest = CACHE / "idp" / f"{key}.html"
+    if dest.exists() and dest.stat().st_size > 5_000:
+        return dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    form = {"modus": "wab", "xsl": "/var/www/transform/xsl/wab-transform.xsl", "interactive": "yes",
+            "xml": f"/prosjekt/wab/0/0-rest/{key}.xml", "visning": "norm", "lb": "excl", "handwriting": "on",
+            "del": "show", "global-variants": "hide", "sectionmarks": "off", "nomarkcorr": "off",
+            "nomarkpagebreak": "off", "secretTextInCode": "off", "show_vdline": "off", "use_LaTex": "hide",
+            "sm": "show", "sigla": "show", "sort-date": "hide",
+            "seg-cod": "plain", "seg-VB": "plain", "seg-not": "plain", "seg-publ": "plain"}
+    # The IDP drops any remark carrying a section mark that isn't explicitly set to "show".
+    for m in ("nomark slash backslash bar xx dash cross latcross ast qm slashqm backslashqm tick dobslash "
+              "dobbackslash brokenslash o oslash obackslash qmrev zigzag int f k s uuml v z A C L LL U X barmisc").split():
+        form["sm-" + m] = "show"
+    print(f"  fetching {key} from WAB IDP…")
+    req = urllib.request.Request(IDP_URL, data=urllib.parse.urlencode(form).encode(), headers={
+        "User-Agent": "wittgenstein-survey-build/1.0",
+        "Referer": "https://wab.uib.no/transform/wab.php?modus=opsjoner",
+        "Content-Type": "application/x-www-form-urlencoded"})
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=900) as r:
+                body = r.read()
+            break
+        except Exception as e:  # WAB's server sometimes drops long chunked responses
+            if attempt == 3:
+                raise
+            print(f"    retrying {key} ({e.__class__.__name__})…")
+            time.sleep(5 * (attempt + 1))
+    if len(body) < 5_000:
+        raise RuntimeError(f"WAB IDP returned an unexpected response for {key}: {body[:200]!r}")
+    dest.write_bytes(body)
+    time.sleep(1.5)  # be gentle with WAB's server
+    return dest
+
+
+def parse_idp(path: Path, key: str) -> list[dict]:
+    from bs4 import BeautifulSoup, NavigableString, Tag
+
+    soup = BeautifulSoup(path.read_text(encoding="utf-8", errors="replace"), "html.parser")
+    out = []
+    for tab in soup.select("table.mainAB"):
+        head = tab.find("div", style=re.compile("FFCC66"))
+        body = tab.find("div", class_="text-override")
+        if head is None or body is None:
+            continue
+        siglum = head.find("a").get_text(strip=True)
+        htxt = head.get_text(" ", strip=True)
+        dm = re.search(r"date:\s*([0-9.?]+(?:-[0-9.?]+)?)", htxt)
+        pubs = pub_labels(htxt.split("published in work:", 1)[1] if "published in work:" in htxt else "")
+        # page boxes, deletions, editorial superscripts
+        for sp in body.find_all("span", style=re.compile(r"font-size:\s*8pt")):
+            t = sp.find_parent("table")
+            (t or sp).decompose()
+        for el in body.find_all(style=re.compile("line-through")):
+            el.decompose()
+        for el in body.find_all("sup"):
+            el.decompose()
+        # alternatives "a || b": keep the last reading (innermost first)
+        for alt in reversed(body.find_all("span", style=re.compile("FFFFCC77"))):
+            parts, cur = [], []
+            for ch in list(alt.children):
+                if isinstance(ch, Tag) and ch.name == "span" and "#006600" in (ch.get("style") or "") and "||" in ch.get_text():
+                    parts.append(cur); cur = []
+                else:
+                    cur.append(ch)
+            parts.append(cur)
+            keep = parts[-1] if len(parts) > 1 else parts[0]
+            keepset = set(map(id, keep))
+            for ch in list(alt.children):
+                if id(ch) not in keepset:
+                    ch.extract()
+            alt.unwrap()
+        # underline → emphasis
+        bits = []
+
+        def walk(n):
+            for ch in n.children:
+                if isinstance(ch, NavigableString):
+                    bits.append(esc(str(ch)))
+                elif isinstance(ch, Tag):
+                    if ch.name == "br":
+                        bits.append(" ")
+                        continue
+                    style = ch.get("style") or ""
+                    em = "border-bottom" in style
+                    if em:
+                        bits.append("<em>")
+                    walk(ch)
+                    if em:
+                        bits.append("</em>")
+                    if ch.name in ("td", "div", "p", "tr"):
+                        bits.append(" ")
+
+        walk(body)
+        h = tidy_html("".join(bits))
+        plain = strip_tags(h)
+        if len(re.sub(r"\W", "", plain)) < 12:
+            continue
+        lang_div = tab.find("div", class_="ab-style")
+        date = parse_date("date:" + dm.group(1).replace(".", "")) if dm else None
+        out.append({
+            "src": key, "ref": re.sub(r"et.*$", "", siglum), "full_ref": siglum,
+            "lang": (lang_div.get("lang") if lang_div else None) or "de",
+            "date": date, "section": None, "html": h,
+            "facs": re.sub(r"\[\d+\]$", "", re.sub(r"et.*$", "", siglum)),
+            "pub": "; ".join(pubs) or None,
+        })
+    return out
+
+
 VERSION_SIM = 0.6
 
 
 def main():
+    late = "--late" in sys.argv
     print("Fetching sources…")
     zpath = fetch(WAB_ZIP_URL, CACHE / "wab_open.zip")
     tpath = fetch(TLP_URL, CACHE / "klement_tlp.html")
@@ -467,6 +647,15 @@ def main():
         items = parse_nachlass(f, key)
         passages += items
         print(f"  {key:9s} {len(items):5d} remarks")
+
+    if late:
+        print("Adding the late writings (local-only)…")
+        SOURCES.update(LATE_SOURCES)
+        for key in LATE_SOURCES:
+            items = parse_idp(fetch_idp(key), key)
+            passages += items
+            print(f"  {key:9s} {len(items):5d} remarks")
+        order = sorted(SOURCES, key=lambda k: SOURCES[k]["years"][0])
 
     # --- time placement -----------------------------------------------------
     by_src = defaultdict(list)
@@ -511,7 +700,7 @@ def main():
         for ei, e in enumerate(ERAS):
             if e["from"] <= t < e["to"]:
                 return ei
-        return 0 if t < 1929 else 3
+        return 0 if t < 1929 else (4 if t >= 1937.5 else 3)
 
     for p in passages:
         p["era"] = era_of(p["t"])
@@ -639,7 +828,7 @@ def main():
                  "url": "https://people.umass.edu/klement/tlp/"},
             ],
         },
-        "eras": [dict(e, count=era_counts.get(i, 0)) for i, e in enumerate(ERAS)],
+        "eras": [dict(e, count=era_counts.get(i, 0), empty=era_counts.get(i, 0) == 0) for i, e in enumerate(ERAS)],
         "sources": [dict(key=k, **SOURCES[k], count=src_counts.get(k, 0)) for k in order],
         "concepts": [{"id": c[0], "name": c[1], "count": con_counts.get(i, 0)} for i, c in enumerate(CONCEPTS)],
         "passages": [],
@@ -663,10 +852,18 @@ def main():
         if p.get("facs"): row["f"] = p["facs"]
         if p.get("full_ref") and p["full_ref"] != p["ref"]: row["n"] = p["full_ref"]
         if p.get("parent"): row["p"] = p["parent"]
+        if p.get("pub"): row["u"] = p["pub"]
         data["passages"].append(row)
 
     OUT.mkdir(exist_ok=True)
-    path = OUT / "archive.json"
+    path = OUT / ("archive.local.json" if late else "archive.json")
+    data["meta"]["local"] = late
+    if late:
+        data["meta"]["credits"].append({
+            "what": "Late writings (1936–51), local copy for personal use",
+            "who": "The Wittgenstein Archives at the University of Bergen (WAB), Interactive Dynamic Presentation",
+            "license": "Academic, non-commercial, no redistribution (CLARIN ACA-NC-NORED)",
+            "url": "https://wab.uib.no/transform/wab.php?modus=opsjoner"})
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Wrote {path.relative_to(ROOT)}  ({path.stat().st_size/1e6:.1f} MB, {len(passages)} passages)")
 
